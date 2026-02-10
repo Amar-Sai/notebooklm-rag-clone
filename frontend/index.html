@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <title>Document Intelligence</title>
 
+  <!-- Markdown parser -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
   <style>
     :root {
       --bg: #0b0b0c;
@@ -50,7 +53,6 @@
       padding: 24px;
     }
 
-    /* Upload */
     .upload {
       display: flex;
       justify-content: space-between;
@@ -66,16 +68,8 @@
       cursor: pointer;
     }
 
-    .upload input {
-      display: none;
-    }
+    .upload input { display: none; }
 
-    .upload span {
-      font-size: 13px;
-      color: #6f6f75;
-    }
-
-    /* Input */
     .input-wrapper {
       display: flex;
       gap: 12px;
@@ -92,8 +86,6 @@
       outline: none;
     }
 
-    input::placeholder { color: #6f6f75; }
-
     button {
       background: var(--accent);
       color: #000;
@@ -103,6 +95,12 @@
       font-size: 14px;
       font-weight: 500;
       cursor: pointer;
+    }
+
+    button.secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
     }
 
     button:disabled {
@@ -120,8 +118,26 @@
       margin-top: 28px;
       padding-top: 20px;
       border-top: 1px solid var(--border);
-      white-space: pre-wrap;
       font-size: 15px;
+      line-height: 1.7;
+    }
+
+    .answer h1, .answer h2, .answer h3 {
+      margin-top: 1.2em;
+    }
+
+    .answer ul {
+      padding-left: 20px;
+    }
+
+    .answer strong {
+      font-weight: 600;
+    }
+
+    .actions {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
     }
 
     footer {
@@ -142,7 +158,7 @@
 
     <div class="panel">
 
-      <!-- Upload (quiet, premium) -->
+      <!-- Upload -->
       <div class="upload">
         <label>
           Upload document
@@ -163,7 +179,14 @@
       </div>
 
       <div class="status" id="status"></div>
+
+      <!-- Answer -->
       <div class="answer" id="output"></div>
+
+      <!-- Actions -->
+      <div class="actions" id="actions" style="display:none;">
+        <button class="secondary" onclick="copyAnswer()">Copy answer</button>
+      </div>
     </div>
 
     <footer>
@@ -172,6 +195,8 @@
   </div>
 
 <script>
+let lastAnswerText = "";
+
 async function upload() {
   const file = document.getElementById("file").files[0];
   const status = document.getElementById("status");
@@ -181,30 +206,20 @@ async function upload() {
 
   if (!file) return;
 
-  status.innerText = "Indexing document… This may take a minute.";
-
-    setTimeout(() => {
-    status.innerText = "Document ready";
-    askBtn.disabled = false;
-    questionInput.disabled = false;
-    }, 5000);
-
+  status.innerText = "Indexing document…";
   fileStatus.innerText = file.name;
 
   const fd = new FormData();
   fd.append("file", file);
 
   try {
-    await fetch("/upload", {
-      method: "POST",
-      body: fd
-    });
+    await fetch("/upload", { method: "POST", body: fd });
 
     status.innerText = "Document ready";
     askBtn.disabled = false;
     questionInput.disabled = false;
   } catch {
-    status.innerText = "Upload failed. Try again.";
+    status.innerText = "Upload failed.";
   }
 }
 
@@ -212,13 +227,15 @@ async function ask() {
   const q = document.getElementById("question").value.trim();
   const status = document.getElementById("status");
   const output = document.getElementById("output");
+  const actions = document.getElementById("actions");
   const button = document.getElementById("askBtn");
 
   if (!q) return;
 
   button.disabled = true;
   status.innerText = "Generating response…";
-  output.innerText = "";
+  output.innerHTML = "";
+  actions.style.display = "none";
 
   try {
     const res = await fetch(
@@ -227,13 +244,26 @@ async function ask() {
     );
 
     const data = await res.json();
-    output.innerText = data.answer;
+    lastAnswerText = data.answer;
+
+    // ✅ Render Markdown properly
+    output.innerHTML = marked.parse(data.answer);
+
+    actions.style.display = "flex";
     status.innerText = "";
   } catch {
     status.innerText = "Something went wrong.";
   } finally {
     button.disabled = false;
   }
+}
+
+function copyAnswer() {
+  if (!lastAnswerText) return;
+
+  navigator.clipboard.writeText(lastAnswerText)
+    .then(() => alert("Answer copied to clipboard"))
+    .catch(() => alert("Copy failed"));
 }
 </script>
 </body>
